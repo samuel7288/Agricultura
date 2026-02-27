@@ -1,0 +1,161 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  password      String?
+  image         String?
+  phone         String?
+  region        String?
+  farmName      String?
+  farmSize      Float?    // hectáreas
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts  Account[]
+  sessions  Session[]
+  cultivos  Cultivo[]
+  tareas    Tarea[]
+  finanzas  Finanza[]
+  alertas   Alerta[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Cultivo {
+  id              String   @id @default(cuid())
+  userId          String
+  nombre          String
+  variedad        String?
+  hectareas       Float
+  fechaSiembra    DateTime
+  fechaCosecha    DateTime?
+  estado          String   @default("activo") // activo, cosechado, perdido
+  parcela         String?
+  notas           String?
+  rendimientoEst  Float?   // toneladas/hectárea estimadas
+  rendimientoReal Float?   // toneladas/hectárea reales
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  insumos  Insumo[]
+  tareas   Tarea[]
+}
+
+model Insumo {
+  id        String   @id @default(cuid())
+  cultivoId String
+  tipo      String   // fertilizante, pesticida, semilla, agua
+  nombre    String
+  cantidad  Float
+  unidad    String
+  fechaApl  DateTime
+  costo     Float
+  notas     String?
+  createdAt DateTime @default(now())
+
+  cultivo Cultivo @relation(fields: [cultivoId], references: [id], onDelete: Cascade)
+}
+
+model Tarea {
+  id          String    @id @default(cuid())
+  userId      String
+  cultivoId   String?
+  titulo      String
+  descripcion String?
+  tipo        String    // siembra, riego, fumigacion, cosecha, mantenimiento, otro
+  prioridad   String    @default("media") // alta, media, baja
+  estado      String    @default("pendiente") // pendiente, en_progreso, completada, cancelada
+  fechaInicio DateTime
+  fechaFin    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cultivo Cultivo? @relation(fields: [cultivoId], references: [id], onDelete: SetNull)
+}
+
+model Finanza {
+  id          String   @id @default(cuid())
+  userId      String
+  tipo        String   // ingreso, egreso
+  categoria   String   // venta_cosecha, insumos, maquinaria, mano_obra, arriendo, subsidio, otro
+  monto       Float
+  descripcion String?
+  fecha       DateTime
+  cultivoRef  String?
+  comprobante String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PrecioMercado {
+  id        String   @id @default(cuid())
+  cultivo   String
+  precio    Float    // precio por tonelada en USD o moneda local
+  mercado   String
+  fecha     DateTime
+  tendencia String?  // alza, baja, estable
+  createdAt DateTime @default(now())
+}
+
+model Alerta {
+  id        String   @id @default(cuid())
+  userId    String
+  tipo      String   // clima, plaga, precio, tarea
+  titulo    String
+  mensaje   String
+  leida     Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
